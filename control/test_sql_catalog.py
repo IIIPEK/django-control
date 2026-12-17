@@ -60,6 +60,50 @@ class SqlCatalogTests(TestCase):
         )
         SqlQueryGrant.objects.create(profile=self.profile, query=self.query)
 
+    def test_engine_publication_and_etag(self):
+        revision = SqlQueryRevision.objects.create(
+            query=self.query, sql_text=self.revision.sql_text, postgresql_sql='SELECT 2',
+            parameters=self.revision.parameters, result_description=self.revision.result_description,
+        )
+        self.assertNotEqual(self.revision.checksum, revision.checksum)
+        self.publication.revision = revision
+        self.publication.save()
+        url = '/api/v1/sql-catalog/production/'
+        headers = {'Authorization': 'Bearer test-service-token'}
+        first = self.client.get(url, headers=headers)
+        self.assertEqual(first.json()['queries'][0]['postgresql_sql'], 'SELECT 2')
+        self.publication.postgresql_enabled = False
+        self.publication.save()
+        headers['If-None-Match'] = first['ETag']
+        second = self.client.get(url, headers=headers)
+        self.assertEqual(second.status_code, 200)
+        self.assertIsNone(second.json()['queries'][0]['postgresql_sql'])
+        self.assertEqual(second.json()['queries'][0]['sql'], self.revision.sql_text)
+        self.assertEqual(second.json()['queries'][0]['profiles'], ['finance'])
+
+    def test_add_postgresql_preserves_disabled_publication_and_grants(self):
+        self.publication.is_enabled = False
+        self.publication.save()
+        SqlQueryGrant.objects.filter(query=self.query).update(can_execute=False)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'postgresql').mkdir()
+            (root / 'q.sql').write_text(self.revision.sql_text, encoding='utf-8')
+            (root / 'postgresql' / 'q.sql').write_text('SELECT 2', encoding='utf-8')
+            path = root / 'registry.json'
+            path.write_text(json.dumps({'queries': [
+                {'key': 'Q-03', 'file': 'q.sql', 'status': 'active'},
+            ]}), encoding='utf-8')
+            for dry in (True, False, False):
+                call_command('sync_sql_catalog', registry_file=path, environment='production',
+                             add_postgresql=True, dry_run=dry)
+                self.publication.refresh_from_db()
+                self.assertEqual(self.publication.revision.postgresql_sql, '' if dry else 'SELECT 2')
+        self.assertFalse(self.publication.is_enabled)
+        self.assertFalse(SqlQueryGrant.objects.get(query=self.query).can_execute)
+        self.assertEqual(self.publication.revision.parameters, self.revision.parameters)
+        self.assertEqual(self.query.revisions.count(), 2)
+
     def test_revision_is_numbered_hashed_and_immutable(self):
         self.assertEqual(self.revision.revision, 1)
         self.assertEqual(len(self.revision.checksum), 64)
@@ -167,6 +211,8 @@ class SyncSqlCatalogCommandTests(TestCase):
                 'SELECT @year AS year_value',
                 encoding='utf-8',
             )
+            (root / 'postgresql').mkdir()
+            (root / 'postgresql' / 'q01.sql').write_text('SELECT 2026', encoding='utf-8')
             registry_path = root / 'registry.json'
             registry_path.write_text(
                 json.dumps(
@@ -208,6 +254,7 @@ class SyncSqlCatalogCommandTests(TestCase):
             code='service',
             environment='production',
         )
+        self.assertEqual(publication.revision.postgresql_sql, 'SELECT 2026')
         self.assertIn('SELECT @year AS year_value', publication.revision.sql_text)
         self.assertEqual(
             publication.revision.parameters['year'],

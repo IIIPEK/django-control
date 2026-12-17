@@ -376,7 +376,7 @@ class SqlQueryRevisionAdmin(admin.ModelAdmin):
     def get_readonly_fields(self, request, obj=None):
         fields = list(super().get_readonly_fields(request, obj))
         if obj is not None:
-            fields.extend(('query', 'sql_text', 'parameters', 'result_description', 'comment'))
+            fields.extend(('query', 'sql_text', 'postgresql_sql', 'parameters', 'result_description', 'comment'))
         return fields
 
     def has_delete_permission(self, request, obj=None):

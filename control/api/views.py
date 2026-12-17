@@ -146,7 +146,19 @@ def sql_catalog(request, environment: str):
         )
         .order_by('query__key')
     )
-    payload = build_sql_catalog(publications, environment=environment)
+    definitions = ParameterDefinition.objects.filter(
+        service='sql-query', key__in=[
+            'MONITOR_DEFAULT_ENGINE', 'MONITOR_DEFAULT_DATABASE', 'MONITOR_DATABASES',
+            'MONITOR_SQLANY_ENABLED', 'MONITOR_POSTGRES_ENABLED',
+        ], is_active=True,
+    ).prefetch_related(Prefetch(
+        'values', to_attr='effective_values',
+        queryset=ParameterValue.objects.filter(environment=environment, is_active=True),
+    ))
+    settings = build_effective_config(definitions, environment=environment, services=['sql-query'])
+    payload = build_sql_catalog(
+        publications, environment=environment, monitor=settings['values']['sql-query'],
+    )
     etag = f'"{payload["version"]}"'
     if request.headers.get('If-None-Match') == etag:
         response = HttpResponseNotModified()

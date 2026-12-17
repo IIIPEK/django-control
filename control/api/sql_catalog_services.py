@@ -11,6 +11,7 @@ def build_sql_catalog(
     publications: Iterable[SqlQueryPublication],
     *,
     environment: str,
+    monitor: dict | None = None,
 ) -> dict:
     values: list[dict] = []
     for publication in publications:
@@ -40,7 +41,10 @@ def build_sql_catalog(
                 ),
                 'revision': revision.revision if revision else None,
                 'checksum': revision.checksum if revision else None,
-                'sql': revision.sql_text if revision else None,
+                'sql': revision.sql_text if revision and publication.sqlanywhere_enabled else None,
+                'postgresql_sql': (
+                    revision.postgresql_sql if revision and publication.postgresql_enabled else None
+                ),
                 'parameters': revision.parameters if revision else {},
                 'result_description': (
                     revision.result_description if revision else ''
@@ -55,7 +59,7 @@ def build_sql_catalog(
 
     values.sort(key=lambda item: item['key'])
     canonical = json.dumps(
-        values,
+        {'queries': values, 'monitor': monitor or {}},
         ensure_ascii=False,
         sort_keys=True,
         separators=(',', ':'),
@@ -64,5 +68,6 @@ def build_sql_catalog(
         'schema_version': 1,
         'environment': environment,
         'queries': values,
+        'monitor': monitor or {},
         'version': hashlib.sha256(canonical).hexdigest(),
     }

@@ -185,6 +185,254 @@
       "is_required": true,
       "requires_restart": true,
       "sort_order": 40
+    },
+    {
+      "key": "MONITOR_DEFAULT_ENGINE",
+      "category": "sql-api",
+      "label": "Default Monitor engine",
+      "description": "Движок по умолчанию.",
+      "data_type": "string",
+      "default_value": null,
+      "validation_rules": {
+        "choices": [
+          "sqlanywhere",
+          "postgresql"
+        ]
+      },
+      "source": "database",
+      "is_secret": false,
+      "is_required": false,
+      "requires_restart": false,
+      "sort_order": 60
+    },
+    {
+      "key": "MONITOR_DEFAULT_DATABASE",
+      "category": "sql-api",
+      "label": "Default Monitor database",
+      "description": "Логическое имя базы по умолчанию.",
+      "data_type": "string",
+      "default_value": null,
+      "validation_rules": {},
+      "source": "database",
+      "is_secret": false,
+      "is_required": false,
+      "requires_restart": false,
+      "sort_order": 70
+    },
+    {
+      "key": "MONITOR_SQLANY_ENABLED",
+      "category": "sql-api",
+      "label": "Enable SQL Anywhere",
+      "description": "Разрешить подключения к SQL Anywhere.",
+      "data_type": "boolean",
+      "default_value": null,
+      "validation_rules": {},
+      "source": "database",
+      "is_secret": false,
+      "is_required": false,
+      "requires_restart": false,
+      "sort_order": 80
+    },
+    {
+      "key": "MONITOR_POSTGRES_ENABLED",
+      "category": "sql-api",
+      "label": "Enable Monitor PostgreSQL",
+      "description": "Разрешить подключения к PostgreSQL Monitor.",
+      "data_type": "boolean",
+      "default_value": null,
+      "validation_rules": {},
+      "source": "database",
+      "is_secret": false,
+      "is_required": false,
+      "requires_restart": false,
+      "sort_order": 90
+    },
+    {
+      "key": "MONITOR_DATABASES",
+      "category": "sql-api",
+      "label": "Monitor database mapping",
+      "description": "Разрешённые базы по движкам. Значение null отключает базу. Объект полностью заменяет локальный список.",
+      "data_type": "json",
+      "default_value": null,
+      "validation_rules": {},
+      "source": "database",
+      "is_secret": false,
+      "is_required": false,
+      "requires_restart": false,
+      "sort_order": 100
+    },
+    {
+      "key": "MONITOR_PG_HOST",
+      "category": "sql-api",
+      "label": "Monitor PostgreSQL host",
+      "description": "Отдельный сервер PostgreSQL Monitor.",
+      "data_type": "string",
+      "default_value": null,
+      "validation_rules": {},
+      "source": "database",
+      "is_secret": false,
+      "is_required": false,
+      "requires_restart": true,
+      "sort_order": 110
+    },
+    {
+      "key": "MONITOR_PG_PORT",
+      "category": "sql-api",
+      "label": "Monitor PostgreSQL port",
+      "description": "Порт PostgreSQL Monitor.",
+      "data_type": "integer",
+      "default_value": 5432,
+      "validation_rules": {
+        "min": 1,
+        "max": 65535
+      },
+      "source": "database",
+      "is_secret": false,
+      "is_required": false,
+      "requires_restart": true,
+      "sort_order": 120
+    },
+    {
+      "key": "MONITOR_PG_DATABASE",
+      "category": "sql-api",
+      "label": "Monitor test database",
+      "description": "Физическая база для 001_2 при отсутствии MONITOR_DATABASES.",
+      "data_type": "string",
+      "default_value": null,
+      "validation_rules": {},
+      "source": "database",
+      "is_secret": false,
+      "is_required": false,
+      "requires_restart": true,
+      "sort_order": 130
+    },
+    {
+      "key": "MONITOR_PG_SCHEMA",
+      "category": "sql-api",
+      "label": "Monitor schema",
+      "description": "Схема для запросов без префикса.",
+      "data_type": "string",
+      "default_value": "monitor",
+      "validation_rules": {},
+      "source": "database",
+      "is_secret": false,
+      "is_required": false,
+      "requires_restart": true,
+      "sort_order": 140
+    },
+    {
+      "key": "MONITOR_PG_USER",
+      "category": "sql-api",
+      "label": "Monitor PostgreSQL user",
+      "description": "Имя пользователя для чтения Monitor.",
+      "data_type": "string",
+      "default_value": null,
+      "validation_rules": {},
+      "source": "database",
+      "is_secret": false,
+      "is_required": false,
+      "requires_restart": true,
+      "sort_order": 150
+    },
+    {
+      "key": "MONITOR_PG_PASSWORD",
+      "category": "security",
+      "label": "Monitor PostgreSQL password",
+      "description": "Пароль хранится только локально.",
+      "data_type": "string",
+      "default_value": null,
+      "validation_rules": {},
+      "source": "env",
+      "is_secret": true,
+      "is_required": false,
+      "requires_restart": true,
+      "sort_order": 160
+    },
+    {
+      "key": "MONITOR_PG_SSLMODE",
+      "category": "sql-api",
+      "label": "Monitor PostgreSQL SSL mode",
+      "description": "Режим TLS PostgreSQL.",
+      "data_type": "string",
+      "default_value": "prefer",
+      "validation_rules": {
+        "choices": [
+          "disable",
+          "allow",
+          "prefer",
+          "require",
+          "verify-ca",
+          "verify-full"
+        ]
+      },
+      "source": "database",
+      "is_secret": false,
+      "is_required": false,
+      "requires_restart": true,
+      "sort_order": 170
+    },
+    {
+      "key": "MONITOR_PG_TIMEZONE",
+      "category": "sql-api",
+      "label": "Monitor PostgreSQL timezone",
+      "description": "Часовой пояс транзакции.",
+      "data_type": "string",
+      "default_value": "Europe/Tallinn",
+      "validation_rules": {},
+      "source": "database",
+      "is_secret": false,
+      "is_required": false,
+      "requires_restart": true,
+      "sort_order": 180
+    },
+    {
+      "key": "MONITOR_PG_CONNECT_TIMEOUT",
+      "category": "sql-api",
+      "label": "Monitor connect timeout",
+      "description": "Таймаут подключения в секундах.",
+      "data_type": "integer",
+      "default_value": 5,
+      "validation_rules": {
+        "min": 1
+      },
+      "source": "database",
+      "is_secret": false,
+      "is_required": false,
+      "requires_restart": true,
+      "sort_order": 190
+    },
+    {
+      "key": "SQL_UPLOAD_ENABLED",
+      "category": "sql-api",
+      "label": "Enable SQL upload",
+      "description": "Разрешить загрузку SQL при наличии прав.",
+      "data_type": "boolean",
+      "default_value": null,
+      "validation_rules": {},
+      "source": "database",
+      "is_secret": false,
+      "is_required": false,
+      "requires_restart": true,
+      "sort_order": 200
+    },
+    {
+      "key": "SQL_CATALOG_SOURCE",
+      "category": "sql-api",
+      "label": "SQL catalog source",
+      "description": "Источник каталога SQL.",
+      "data_type": "string",
+      "default_value": null,
+      "validation_rules": {
+        "choices": [
+          "files",
+          "django"
+        ]
+      },
+      "source": "database",
+      "is_secret": false,
+      "is_required": false,
+      "requires_restart": true,
+      "sort_order": 210
     }
   ]
 }

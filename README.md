@@ -272,6 +272,47 @@ The response is read-only and supports `ETag`/`If-None-Match`. SQL text is sent
 only to the trusted FastAPI control-plane client, not to ordinary SQL API
 callers.
 
+### Monitor PostgreSQL rollout
+
+Apply migration `0006_monitor_engines` to the Control database. Each immutable
+revision now holds `sql_text` (SQL Anywhere) and `postgresql_sql`. A publication
+can disable either implementation independently. Both share profiles, limits
+and parameter metadata. Create a new revision to edit the SQL or parameters.
+Use `{"year":{"type":"integer","api_default":2026,"required":false}}` for an API
+override. The imported `default` field documents SQL expressions.
+
+For an existing deployment, first review the following staging preview.
+Use the real path to a local environment file. Do not copy passwords into Control.
+
+```powershell
+python manage.py migrate control
+python manage.py sync_managed_catalog --env-file C:\path\monitor.env --environment staging --no-update --dry-run
+python manage.py sync_sql_catalog --registry-file C:\iv\Python\FastAPI_AI_backend\sql\registry.json --environment staging --add-postgresql --dry-run
+```
+
+Remove `--dry-run` after reviewing the preview. The additive SQL import attaches
+missing PostgreSQL versions from `sql/postgresql/registry/` to existing matching
+SQL Anywhere publications. It skips changed SQL Anywhere texts and existing
+PostgreSQL versions. It preserves publication flags, limits, parameters and grants.
+To roll back, select the previous revision or disable PostgreSQL in the publication.
+
+In the `sql-query` service set `MONITOR_DEFAULT_ENGINE`, `MONITOR_DEFAULT_DATABASE`,
+`MONITOR_SQLANY_ENABLED`, `MONITOR_POSTGRES_ENABLED` and `MONITOR_DATABASES`.
+The SQL catalog includes these settings in its ETag. Example mapping for staging:
+
+```json
+{"sqlanywhere":{"001":"001","001_3":"001_3"},"postgresql":{"001":null,"001_2":"monitor001_2","001_3":null,"001_4":"monitor001_4","001_6":"monitor001_6"}}
+```
+
+A null entry disables that database. Check `Q-01` on `postgresql` / `001_2`
+before changing defaults. Connection settings under `MONITOR_PG_*` require
+a FastAPI restart. Keep `MONITOR_PG_PASSWORD` in the FastAPI environment.
+
+### Full registry import
+
+The full command below also updates existing publications and section grants.
+Use the additive mode above when preserving existing access decisions.
+
 Preview importing the existing FastAPI registry and SQL files:
 
 ```powershell

@@ -816,7 +816,8 @@ class SqlQueryRevision(models.Model):
         related_name='revisions',
     )
     revision = models.PositiveBigIntegerField(default=0, editable=False)
-    sql_text = models.TextField()
+    sql_text = models.TextField('SQL Anywhere', blank=True)
+    postgresql_sql = models.TextField('PostgreSQL', blank=True, db_default='', default='')
     parameters = models.JSONField(default=dict, blank=True)
     result_description = models.TextField(blank=True)
     checksum = models.CharField(max_length=64, editable=False)
@@ -846,6 +847,7 @@ class SqlQueryRevision(models.Model):
     def _checksum(self) -> str:
         canonical = json.dumps(
             {
+                **({'postgresql_sql': self.postgresql_sql} if self.postgresql_sql else {}),
                 'sql_text': self.sql_text.replace('\r\n', '\n').strip(),
                 'parameters': self.parameters,
                 'result_description': self.result_description.strip(),
@@ -862,8 +864,11 @@ class SqlQueryRevision(models.Model):
         self.sql_text = self.sql_text.replace('\r\n', '\n').strip()
         if self.query_id and self.query.kind != SqlQuery.Kind.SINGLE:
             errors['query'] = 'Only single queries can have SQL revisions.'
-        if not self.sql_text:
-            errors['sql_text'] = 'SQL text cannot be blank.'
+        self.postgresql_sql = self.postgresql_sql.replace('\r\n', '\n').strip()
+        if not self.sql_text and not self.postgresql_sql:
+            errors['sql_text'] = 'Provide SQL for at least one engine.'
+        if '\x00' in self.postgresql_sql:
+            errors['postgresql_sql'] = 'SQL text cannot contain null bytes.'
         if not isinstance(self.parameters, dict):
             errors['parameters'] = 'Parameters must be a JSON object.'
         if '\x00' in self.sql_text:
@@ -916,6 +921,8 @@ class SqlQueryPublication(models.Model):
         related_name='publications',
     )
     is_enabled = models.BooleanField(default=True, db_index=True)
+    sqlanywhere_enabled = models.BooleanField(default=True, db_default=True)
+    postgresql_enabled = models.BooleanField(default=True, db_default=True)
     default_limit = models.PositiveIntegerField(null=True, blank=True)
     max_limit = models.PositiveIntegerField(default=100000)
     timeout_seconds = models.PositiveIntegerField(default=120)

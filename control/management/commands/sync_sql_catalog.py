@@ -46,6 +46,10 @@ class Command(BaseCommand):
             help='Environment in which imported revisions are published.',
         )
         parser.add_argument(
+            '--add-postgresql', action='store_true',
+            help='Only add missing PostgreSQL variants to matching existing publications.',
+        )
+        parser.add_argument(
             '--dry-run',
             action='store_true',
             help='Validate and report changes, then roll the transaction back.',
@@ -57,6 +61,14 @@ class Command(BaseCommand):
         dry_run = options['dry_run']
         registry = self._load_registry(registry_path)
         items = registry['queries']
+        if options['add_postgresql']:
+            with transaction.atomic():
+                count = self._add_postgresql(items, registry_path.parent, environment)
+                if dry_run:
+                    transaction.set_rollback(True)
+            mode = 'DRY RUN' if dry_run else 'APPLIED'
+            self.stdout.write(f'{mode}: {count} PostgreSQL variants added')
+            return
         counters = {
             'categories': 0,
             'profiles': 0,
@@ -94,6 +106,42 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(f'SQL catalog sync: {mode}'))
         for name, created in counters.items():
             self.stdout.write(f'{name.capitalize()}: {created} created')
+
+    def _add_postgresql(self, items, root, environment):
+        count = 0
+        files = {item['key'].upper(): item['file'] for item in items
+                 if item.get('file') and item.get('status') == 'active'}
+        publications = SqlQueryPublication.objects.select_for_update().filter(
+            environment=environment, query__key__in=files, revision__isnull=False,
+        ).select_related('query')
+        for publication in publications:
+            current = publication.revision
+            if current.postgresql_sql:
+                continue
+            key = publication.query.key
+            source = (root / files[key]).resolve()
+            pg = (root / 'postgresql' / files[key]).resolve()
+            if not source.is_relative_to(root) or not pg.is_relative_to(root / 'postgresql'):
+                raise CommandError(f'Invalid registry path for {key}')
+            if source.read_text(encoding='utf-8').strip() != current.sql_text:
+                self.stdout.write(f'Skipped {key}: local and published SQL Anywhere differ.')
+                continue
+            if not pg.is_file() or not (text := pg.read_text(encoding='utf-8').strip()):
+                raise CommandError(f'Missing PostgreSQL version for {key}')
+            candidate = SqlQueryRevision(
+                query=publication.query, sql_text=current.sql_text, postgresql_sql=text,
+                parameters=current.parameters, result_description=current.result_description,
+                comment='Add PostgreSQL implementation.',
+            )
+            candidate.clean()
+            revision = publication.query.revisions.filter(checksum=candidate.checksum).first()
+            if revision is None:
+                candidate.save()
+                revision = candidate
+            publication.revision = revision
+            publication.save(update_fields=['revision', 'published_at'])
+            count += 1
+        return count
 
     @staticmethod
     def _load_registry(path: Path) -> dict:
@@ -197,7 +245,12 @@ class Command(BaseCommand):
                 raise CommandError(f'SQL file not found or outside registry directory: {file_name}')
             query = queries[item['key'].upper()]
             sql_text = sql_path.read_text(encoding='utf-8')
+            pg_root = sql_root / 'postgresql'
+            pg_path = (pg_root / file_name).resolve()
+            if not pg_path.is_relative_to(pg_root):
+                raise CommandError('PostgreSQL file outside registry directory.')
             candidate = SqlQueryRevision(
+                postgresql_sql=pg_path.read_text(encoding='utf-8') if pg_path.is_file() else '',
                 query=query,
                 sql_text=sql_text,
                 parameters=Command._parameter_schema(
